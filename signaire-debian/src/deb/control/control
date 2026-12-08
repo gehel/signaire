@@ -3,7 +3,7 @@ Version: [[debian.version]]
 Section: web
 Priority: optional
 Architecture: all
-Maintainer: Signaire <gehel@users.noreply.github.com>
+Maintainer: Guillaume Lederrey <guillaume.lederrey@gmail.com>
 Depends: temurin-27-jre | java27-runtime-headless, systemd
 Homepage: https://github.com/gehel/signaire
 Description: Swiss sign languages: search, word lists and exports of SignSuisse
