@@ -1,7 +1,7 @@
 # Services for local development: docker compose up -d
 services:
   postgres:
-    # keep in line with PostgresTestConfiguration
+    # keep in line with FullStackIT, which tests the migrations on it
     image: postgres:18-alpine
     environment:
       POSTGRES_DB: signaire
