@@ -31,6 +31,7 @@ Multi-module Maven build (`fr.ledcom:signaire`), Java 27, Spring Boot (imported 
 | `signaire-export` | PDF (PDFBox, ZXing QR codes), Anki decks (SQLite), EPUB books | no |
 | `signaire-cli` | Spring Boot + picocli command line | yes |
 | `signaire-web` | Spring MVC + Thymeleaf + htmx UI, and REST API for Android/sync | yes |
+| `signaire-debian` | The web application as a Debian package (jdeb): a service, on Java 27 from Adoptium | — |
 | `signaire-it` | Tests of the whole stack: CLI and web jars as processes | — |
 | `signaire-offline` | Signs without a server, for the app: bundles of a directory in memory, search, word lists in a file, downloads | no |
 | `signaire-android` | The Android app, built by Maven with the Android SDK's tools (profile `android`, when `ANDROID_HOME` is set) | no |
@@ -86,8 +87,9 @@ Key decisions:
   to signs by uid (SignSuisse uid, or the `local-…` uid of signs added by administrators), never by an id of
   the index; `FullStackIT.everythingSurvivesTheDeletionAndExtractionOfAllTheSigns` checks it. Keep it that way.
 - **Standalone application** (`StandaloneApplication` in web, the `-standalone.jar` of signaire-web): the web
-  application with the `standalone` profile (`application-standalone.properties`: H2 file database in
-  `signaire.state.directory`, `127.0.0.1:8180`, log file, `standalone.properties` of the config directory imported).
+  application with the `standalone` profile (`application-standalone.properties`: the `h2` profile through a profile
+  group, so an H2 file database in `signaire.state.directory`, `127.0.0.1:8180`, log file, `standalone.properties` of
+  the config directory imported).
   When the port answers, it only opens the browser. `Standalone` (a bean of `SecurityConfiguration`, so that
   `@WebMvcTest` slices have it) knows the mode: `SetupFilter` sends to `/setup` until the first run is set up (alone,
   or several accounts with an administrator; signs to download through `SignSuisseSync`), `SingleUserFilter` makes
@@ -97,6 +99,16 @@ Key decisions:
   a training run that writes the JVM's AOT cache (`signaire.aot`, in the launcher's options): the app starts in about
   3 s instead of 13 (the JVM ignores a cache whose jars changed). CI does it on the three systems. `StandaloneIT`
   (signaire-it) runs the jar: no container.
+- **Debian package** (`signaire-debian`, `docs/design/debian-package.md`): `signaire_<version>_all.deb`, built by
+  jdeb in every build from the web jar extracted, files under `src/deb` as installed. It depends on Java 27
+  (`temurin-27-jre` from Adoptium's repository, or any `java27-runtime-headless`); `signaire-java` picks the newest of
+  `/usr/lib/jvm`. The `signaire` service runs the web application with the `h2` profile; its unit points the XDG
+  variables at `/var/lib`, `/var/cache` and `/etc`, so `UserDirectories` does the rest. `postinst` makes the JVM's AOT
+  cache on the machine (`signaire-aot`), again when a Java changes (a dpkg trigger on `/usr/lib/jvm`). The maintainer
+  scripts are written by hand (no debhelper): keep them in step with what `dh_installsystemd` would generate. A
+  snapshot's version ends with its commit's time (`1.0~20261208103846`), so the package needs a Git checkout. For the
+  build cache, `src/deb` is an input by name, and the module's plugins aren't scanned for files (they name `target/`:
+  minutes of hashing).
 - **Administration** (`/admin/**`, role `ADMIN` = usernames in `signaire.accounts.admins`): changes to
   signs are stored in `sign_override` and applied again after every bundle load (`SignEditor.reapply()`):
   in the web application, anything that loads bundles goes through `BundleLoading`, which reapplies them (and
@@ -222,6 +234,12 @@ through `Testcontainers.exposeHostPorts`), light and dark themes, computer and p
 must get right (no page wider than a phone, cards, the tour) and writes screenshots of every page to
 `signaire-it/target/screenshots/` (a CI artifact). Look at them after changing the look; use it, not a local
 browser, to see pages. Its image tag follows the Selenium version of the Spring Boot BOM.
+
+`DebianPackageIT` installs the package in a Debian container with systemd as its init (privileged; image from
+`signaire-it/src/test/resources/debian/Dockerfile`, with Adoptium's repository) and goes through installing, using,
+a new Java, an upgrade, `lintian --fail-on warning` and purging; the machine's journal is in
+`signaire-it/target/it-debian/journal.log`. CI runs it on amd64 (build job) and on arm64 (`debian-arm64` job). Build
+the package with `-am`: alone, `-pl signaire-debian` takes the web jar of `~/.m2`, which may be old.
 
 `AndroidIT` (in the `android` profile, with `ANDROID_HOME`) installs the APK on the device adb sees, or on an emulator
 it starts (`signaire.android.avd`, created from `system-images;android-34;google_apis;x86_64` when missing), pushes
