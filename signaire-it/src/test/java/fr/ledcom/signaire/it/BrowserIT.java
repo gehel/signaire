@@ -43,8 +43,8 @@ import fr.ledcom.signaire.model.TestSigns;
  */
 class BrowserIT {
 
-    /** Keep in line with the Selenium version of the Spring Boot BOM. */
-    private static final String CHROMIUM = "selenium/standalone-chromium:4.43.0-20260404";
+    /** The Selenium version of the Spring Boot BOM ({@link BrowserImageTest}), and the image's date. */
+    static final String CHROMIUM = "selenium/standalone-chromium:4.51.0-20261010";
     private static final String PASSWORD = "correct horse";
 
     private static Path work;

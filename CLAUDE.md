@@ -233,7 +233,8 @@ use H2, the web tests mock the account services (`@WebLayerTest`). The search ne
 through `Testcontainers.exposeHostPorts`), light and dark themes, computer and phone widths: it checks what the CSS
 must get right (no page wider than a phone, cards, the tour) and writes screenshots of every page to
 `signaire-it/target/screenshots/` (a CI artifact). Look at them after changing the look; use it, not a local
-browser, to see pages. Its image tag follows the Selenium version of the Spring Boot BOM.
+browser, to see pages. Its image tag follows the Selenium version of the Spring Boot BOM: `BrowserImageTest` fails
+when a Spring Boot update changes it, update the image then.
 
 `DebianPackageIT` installs the package in a Debian container with systemd as its init (privileged; image from
 `signaire-it/src/test/resources/debian/Dockerfile`, with Adoptium's repository) and goes through installing, using,
