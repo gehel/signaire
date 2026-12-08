@@ -10,7 +10,7 @@
 
     <artifactId>signaire-it</artifactId>
 
-    <description>Tests of the whole stack: the command line and web application jars, run as processes, with PostgreSQL and a fake SignSuisse.</description>
+    <description>Tests of the whole stack: the command line and web application jars, run as processes, with PostgreSQL and a fake SignSuisse; the Debian package, installed.</description>
 
     <dependencies>
         <!-- the jars under test: declared so that they are built first; the tests run them as processes -->
@@ -25,6 +25,14 @@
                     <artifactId>*</artifactId>
                 </exclusion>
             </exclusions>
+        </dependency>
+        <dependency>
+            <!-- DebianPackageIT installs it -->
+            <groupId>fr.ledcom</groupId>
+            <artifactId>signaire-debian</artifactId>
+            <version>${project.version}</version>
+            <type>deb</type>
+            <scope>provided</scope>
         </dependency>
         <dependency>
             <groupId>fr.ledcom</groupId>
@@ -97,6 +105,7 @@
                         <signaire.cli.jar>${project.basedir}/../signaire-cli/target/signaire-cli-${project.version}-jar-with-dependencies.jar</signaire.cli.jar>
                         <signaire.web.jar>${project.basedir}/../signaire-web/target/signaire-web-${project.version}.jar</signaire.web.jar>
                         <signaire.standalone.jar>${project.basedir}/../signaire-web/target/signaire-web-${project.version}-standalone.jar</signaire.standalone.jar>
+                        <signaire.debian.directory>${project.basedir}/../signaire-debian/target</signaire.debian.directory>
                         <signaire.android.apk>${project.basedir}/../signaire-android/target/android/signaire.apk</signaire.android.apk>
                         <signaire.it.work>${project.build.directory}/it</signaire.it.work>
                     </systemPropertyVariables>
@@ -111,6 +120,11 @@
                         <dependency>
                             <groupId>fr.ledcom</groupId>
                             <artifactId>signaire-cli</artifactId>
+                        </dependency>
+                        <dependency>
+                            <groupId>fr.ledcom</groupId>
+                            <artifactId>signaire-debian</artifactId>
+                            <type>deb</type>
                         </dependency>
                         <dependency>
                             <groupId>fr.ledcom</groupId>

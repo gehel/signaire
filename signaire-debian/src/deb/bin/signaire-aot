@@ -1,0 +1,51 @@
+#!/bin/sh
+# Makes the AOT cache of the JVM for the installed jars and this machine's Java, which starts Signaire several times
+# faster: a training run starts the application on empty directories and stops once it is started. Two steps, record
+# then create, so that a small machine never runs two JVMs. A few minutes on a Raspberry Pi 3.
+# "signaire-aot check" says whether the cache is up to date: for the trigger of a new Java.
+set -eu
+
+app=/usr/share/signaire/app/signaire-web.jar
+cache=/var/cache/signaire/signaire.aot
+made_by=$cache.java
+
+if [ -r /etc/default/signaire ]; then
+    set -a
+    . /etc/default/signaire
+    set +a
+fi
+java_home=$(/usr/lib/signaire/bin/signaire-java)
+java=$(readlink -f "$java_home/bin/java")
+
+up_to_date() {
+    [ -f "$cache" ] && [ -f "$made_by" ] && [ "$(cat "$made_by")" = "$java" ] \
+        && [ "$cache" -nt "$java_home/lib/modules" ]
+}
+
+if [ "${1:-}" = check ]; then
+    up_to_date
+    exit
+fi
+
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+chown signaire:signaire "$work"
+install -d -o signaire -g signaire -m 0750 /var/cache/signaire
+rm -f "$cache" "$made_by"
+
+# as the service, on directories of its own: nothing of this server is read or written
+training() {
+    runuser -u signaire -- env XDG_DATA_HOME="$work/data" XDG_STATE_HOME="$work/state" \
+        XDG_CACHE_HOME="$work/cache" XDG_CONFIG_HOME="$work/config" \
+        "$java" "$@" --enable-native-access=ALL-UNNAMED -Dspring.context.exit=onRefresh -jar "$app" \
+        --spring.profiles.active=h2 --server.port=0 >> "$work/training.log" 2>&1
+}
+
+echo "signaire: making the start-up cache of Java (a few minutes on a Raspberry Pi)"
+if ! training -XX:AOTMode=record -XX:AOTConfiguration="$work/signaire.aotconf" \
+        || ! training -XX:AOTMode=create -XX:AOTConfiguration="$work/signaire.aotconf" -XX:AOTCache="$work/signaire.aot"; then
+    tail -n 30 "$work/training.log" >&2
+    exit 1
+fi
+install -o signaire -g signaire -m 0644 "$work/signaire.aot" "$cache"
+echo "$java" > "$made_by"

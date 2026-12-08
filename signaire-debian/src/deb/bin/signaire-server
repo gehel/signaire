@@ -1,0 +1,14 @@
+#!/bin/sh
+# Runs the web application, for signaire.service: the Java of signaire-java, the JVM options of /etc/default/signaire
+# (JAVA_OPTS, given by systemd), the AOT cache when signaire-aot made one for this Java.
+set -eu
+
+java_home=$(/usr/lib/signaire/bin/signaire-java)
+cache=/var/cache/signaire/signaire.aot
+if [ -f "$cache" ]; then
+    set -- "-XX:AOTCache=$cache" "$@"
+fi
+# JAVA_OPTS is a list of options: split on spaces
+# shellcheck disable=SC2086
+exec "$java_home/bin/java" ${JAVA_OPTS:-} "$@" --enable-native-access=ALL-UNNAMED \
+    -jar /usr/share/signaire/app/signaire-web.jar

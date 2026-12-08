@@ -1,0 +1,6 @@
+signaire (@version@) unstable; urgency=medium
+
+  * Commit @commit@ of
+    https://github.com/gehel/signaire: its history tells the changes.
+
+ -- Guillaume Lederrey <guillaume.lederrey@gmail.com>  @date@

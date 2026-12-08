@@ -1,0 +1,8 @@
+# Java 27 class files, newer than lintian knows
+signaire: unknown-java-class-version
+# Spring Boot's extracted layout: the application jar names its libraries in lib/
+signaire: classpath-contains-relative-path
+# webjars: the CSS and JavaScript of the pages
+signaire: codeless-jar
+# compressed by Java's gzip, whose header doesn't say -9: a few lines
+signaire: changelog-not-compressed-with-max-compression

@@ -85,6 +85,37 @@ whether one person uses it (no account: they are the administrator) or several, 
 SignSuisse. CI builds the package with its Java runtime for Linux, Windows and macOS (`signaire-standalone-*`
 artifacts). The manual has a page about it (`/help/standalone`).
 
+## On a Raspberry Pi or a Debian server
+
+The web application as a service, for the people of a network, from one package for every architecture
+(`signaire_<version>_all.deb`, the `signaire-debian` artifact of CI, or `./mvnw -pl signaire-debian -am package
+-DskipTests`). On a Raspberry Pi 3 or later, use Raspberry Pi OS Lite (64-bit).
+
+It needs Java 27, which Debian doesn't have yet: add Adoptium's repository first, checking that its key's fingerprint is
+`3B04 D753 C905 0D9A 5D34 3F39 843C 48A5 65F8 F04B`.
+
+```bash
+sudo apt install -y wget gpg
+wget -qO - https://packages.adoptium.net/artifactory/api/gpg/key/public \
+    | gpg --dearmor | sudo tee /etc/apt/keyrings/adoptium.gpg > /dev/null
+gpg --show-keys /etc/apt/keyrings/adoptium.gpg
+sudo tee /etc/apt/sources.list.d/adoptium.sources > /dev/null <<EOF
+Types: deb
+URIs: https://packages.adoptium.net/artifactory/deb
+Suites: $(. /etc/os-release && echo "$VERSION_CODENAME")
+Components: main
+Signed-By: /etc/apt/keyrings/adoptium.gpg
+EOF
+sudo apt update
+sudo apt install ./signaire_*_all.deb    # a few minutes on a Raspberry Pi: it prepares Java's start-up cache
+```
+
+Then name the administrator in `/etc/signaire/application.properties` (`signaire.accounts.admins=alice`), run
+`sudo systemctl restart signaire`, and register that account at once on `http://<machine>:8080`. Accounts and lists
+are in an H2 database in `/var/lib/signaire`, and the log in the journal (`journalctl -u signaire`). On a small SD
+card, synchronize the signs with images only, or no media: videos then play from SignSuisse.
+`/usr/share/doc/signaire/README.Debian` tells the rest: backups, PostgreSQL, port 80.
+
 ## Command line
 
 ```bash

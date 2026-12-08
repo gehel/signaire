@@ -20,13 +20,46 @@
             </dirNames>
         </attachedOutputs>
     </configuration>
-    <!-- the checkstyle rules, at the root: the modules are one level below it -->
+    <!--
+      The checkstyle rules, at the root: the modules are one level below it. The files of the Debian package
+      (signaire-debian/src/deb): not sources that Maven knows of.
+    -->
     <input>
         <global>
             <includes>
                 <include recursive="false" glob="checkstyle.xml">..</include>
+                <include>src/deb</include>
             </includes>
         </global>
+        <!--
+          The Debian package: these executions name target/, hundreds of MB of jars and packages that the cache would
+          read at each build (minutes). The package's inputs are src/deb and the web jar, a dependency.
+        -->
+        <plugins>
+            <plugin artifactId="jdeb">
+                <dirScan mode="skip"/>
+            </plugin>
+            <plugin artifactId="maven-antrun-plugin">
+                <executions>
+                    <execution>
+                        <execIds>
+                            <execId>prepare-package</execId>
+                        </execIds>
+                        <dirScan mode="skip"/>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin artifactId="maven-dependency-plugin">
+                <executions>
+                    <execution>
+                        <execIds>
+                            <execId>copy-web-jar</execId>
+                        </execIds>
+                        <dirScan mode="skip"/>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
     </input>
     <!--
       A cached build stands in for another one only when these parameters are the same: a run of selected tests

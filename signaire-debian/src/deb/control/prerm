@@ -1,0 +1,12 @@
+#!/bin/sh
+# Stopped before an upgrade too: the new version makes its AOT cache, and a Raspberry Pi has room for one JVM
+set -e
+
+case "$1" in
+    remove | upgrade | deconfigure)
+        if [ -d /run/systemd/system ]; then
+            deb-systemd-invoke stop signaire.service >/dev/null || true
+        fi
+        rm -f /var/cache/signaire/signaire.aot /var/cache/signaire/signaire.aot.java
+        ;;
+esac
