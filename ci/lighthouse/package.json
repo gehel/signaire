@@ -4,5 +4,11 @@
   "description": "Lighthouse CI for the Quality workflow: installed from package-lock.json with npm ci",
   "dependencies": {
     "@lhci/cli": "0.16.1"
+  },
+  "//": "rimraf 3 (of chrome-launcher 0.13, of @lhci/cli) gets the glob of today, without the advisory of glob 7: it only calls glob.hasMagic on the temporary profile, which glob 14 still has (docs/design/supply-chain.md)",
+  "overrides": {
+    "rimraf@3.0.2": {
+      "glob": "14.0.6"
+    }
   }
 }

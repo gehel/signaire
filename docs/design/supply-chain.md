@@ -45,7 +45,9 @@ What each check finds, and what the project does about it:
   updates the SHA and the comment together.
 - **Lighthouse CI from a lockfile**: `ci/lighthouse/package.json` names `@lhci/cli`, and `package-lock.json` holds the
   whole tree with the hash of each package. CI installs it with `npm ci --ignore-scripts`, and Dependabot proposes the
-  updates.
+  updates. An `overrides` gives `rimraf` 3 (of `chrome-launcher` 0.13, of `@lhci/cli` 0.16, the latest) the `glob` of
+  today: `glob` 7 has an advisory and no fix, and `rimraf` only calls `glob.hasMagic` on Chrome's temporary profile,
+  which `glob` 14 still has. Remove it when `@lhci/cli` leaves `chrome-launcher` 0.13.
 - **The sitespeed.io image by digest**, the tag beside it for people.
 - **The Maven wrapper checks Maven**: `distributionSha256Sum` in `maven-wrapper.properties`. The wrapper refuses a
   download that doesn't match.
