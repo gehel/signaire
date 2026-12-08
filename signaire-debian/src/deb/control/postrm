@@ -1,0 +1,20 @@
+#!/bin/sh
+# Purging deletes the accounts, the lists and the signs; removing keeps them
+set -e
+
+if [ "$1" = remove ]; then
+    if command -v deb-systemd-helper > /dev/null; then
+        deb-systemd-helper mask signaire.service >/dev/null || true
+    fi
+    if [ -d /run/systemd/system ]; then
+        systemctl --system daemon-reload >/dev/null || true
+    fi
+fi
+
+if [ "$1" = purge ]; then
+    if command -v deb-systemd-helper > /dev/null; then
+        deb-systemd-helper purge signaire.service >/dev/null || true
+        deb-systemd-helper unmask signaire.service >/dev/null || true
+    fi
+    rm -rf /var/lib/signaire /var/cache/signaire
+fi

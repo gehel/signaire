@@ -35,6 +35,7 @@
         <module>signaire-export</module>
         <module>signaire-cli</module>
         <module>signaire-web</module>
+        <module>signaire-debian</module>
         <module>signaire-it</module>
     </modules>
 

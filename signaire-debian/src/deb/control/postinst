@@ -1,0 +1,43 @@
+#!/bin/sh
+# The user, the AOT cache, then the service, as debhelper would (docs/design/debian-package.md)
+set -e
+
+case "$1" in
+    configure)
+        systemd-sysusers signaire.conf
+        # the settings may hold passwords: the service reads them, nobody else
+        chown root:signaire /etc/signaire/application.properties
+        chmod 0640 /etc/signaire/application.properties
+        # without the cache, Signaire starts all the same, only slower
+        /usr/lib/signaire/bin/signaire-aot || echo "signaire: no start-up cache, Signaire will start slower" >&2
+        ;;
+    triggered)
+        # a Java was installed or upgraded: a new cache for it, the service stopped meanwhile (a Raspberry Pi has
+        # room for one JVM)
+        if ! /usr/lib/signaire/bin/signaire-aot check; then
+            if [ -d /run/systemd/system ] && systemctl --quiet is-active signaire.service; then
+                deb-systemd-invoke stop signaire.service >/dev/null || true
+                /usr/lib/signaire/bin/signaire-aot || echo "signaire: no start-up cache" >&2
+                deb-systemd-invoke start signaire.service >/dev/null || true
+            else
+                /usr/lib/signaire/bin/signaire-aot || echo "signaire: no start-up cache" >&2
+            fi
+        fi
+        exit 0
+        ;;
+esac
+
+if [ "$1" = configure ] || [ "$1" = abort-upgrade ] || [ "$1" = abort-deconfigure ] || [ "$1" = abort-remove ]; then
+    # removes only the mask made on removal
+    deb-systemd-helper unmask signaire.service >/dev/null || true
+    # true on new installations: enabled; on upgrades, the links follow the unit
+    if deb-systemd-helper --quiet was-enabled signaire.service; then
+        deb-systemd-helper enable signaire.service >/dev/null || true
+    else
+        deb-systemd-helper update-state signaire.service >/dev/null || true
+    fi
+    if [ -d /run/systemd/system ]; then
+        systemctl --system daemon-reload >/dev/null || true
+        deb-systemd-invoke start signaire.service >/dev/null || true
+    fi
+fi

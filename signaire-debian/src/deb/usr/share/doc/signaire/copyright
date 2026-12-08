@@ -1,0 +1,13 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: Signaire
+Upstream-Contact: https://github.com/gehel/signaire/issues
+Source: https://github.com/gehel/signaire
+Comment: The libraries in /usr/share/signaire/app/lib keep their own licenses, in each jar's META-INF directory.
+ The package contains no SignSuisse content: the signs belong to the SGB-FSS (Fédération Suisse des Sourds), and
+ each server downloads them from SignSuisse.
+
+Files: *
+Copyright: 2026 the contributors of Signaire
+License: Apache-2.0
+ On Debian systems, the full text of the Apache License, Version 2.0 is in
+ /usr/share/common-licenses/Apache-2.0.

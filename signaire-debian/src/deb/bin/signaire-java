@@ -1,0 +1,39 @@
+#!/bin/sh
+# Prints the Java home that Signaire runs on: JAVA_HOME when it is set (/etc/default/signaire), otherwise the newest
+# Java 27 or later of /usr/lib/jvm. Not the java of the PATH: the alternatives may choose an older Java.
+set -eu
+
+minimum=27
+
+if [ -n "${JAVA_HOME:-}" ]; then
+    if [ ! -x "$JAVA_HOME/bin/java" ]; then
+        echo "signaire: no Java in JAVA_HOME ($JAVA_HOME)" >&2
+        exit 1
+    fi
+    echo "$JAVA_HOME"
+    exit 0
+fi
+
+best=
+best_version=
+for home in /usr/lib/jvm/*/; do
+    home=$(readlink -f "$home")
+    if [ ! -f "$home/release" ] || [ ! -x "$home/bin/java" ]; then
+        continue
+    fi
+    version=$(sed -n 's/^JAVA_VERSION="\(.*\)"$/\1/p' "$home/release")
+    major=${version%%[!0-9]*}
+    if [ -z "$major" ] || [ "$major" -lt "$minimum" ]; then
+        continue
+    fi
+    if [ -z "$best" ] || dpkg --compare-versions "$version" gt "$best_version"; then
+        best=$home
+        best_version=$version
+    fi
+done
+
+if [ -z "$best" ]; then
+    echo "signaire: no Java $minimum or later in /usr/lib/jvm: install temurin-$minimum-jre, from Adoptium's repository" >&2
+    exit 1
+fi
+echo "$best"

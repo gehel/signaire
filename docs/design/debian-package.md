@@ -28,21 +28,25 @@ The smallest target is a **Raspberry Pi 3**:
 
 | Path | What |
 |---|---|
-| `/usr/lib/signaire/app/` | the web jar extracted (`-Djarmode=tools extract`): its jar and `lib/` |
+| `/usr/share/signaire/app/` | the web jar extracted (`-Djarmode=tools extract`): `signaire-web.jar` and `lib/` |
 | `/usr/lib/signaire/bin/signaire-server` | the launcher: Java 27, the JVM options, the AOT cache when there is one |
-| `/usr/lib/signaire/bin/signaire-aot` | writes the AOT cache (below) |
+| `/usr/lib/signaire/bin/signaire-java` | prints the Java home Signaire runs on (below) |
+| `/usr/lib/signaire/bin/signaire-aot` | writes the AOT cache (below); `signaire-aot check` says whether it's up to date |
 | `/usr/lib/systemd/system/signaire.service` | the service |
 | `/usr/lib/sysusers.d/signaire.conf` | the `signaire` system user |
 | `/etc/signaire/application.properties` | conffile: this server's settings, commented |
 | `/etc/default/signaire` | conffile: `JAVA_HOME` and the JVM options (`JAVA_OPTS`) |
-| `/usr/share/doc/signaire/` | `copyright` (the licenses of Signaire and of its libraries), `README.Debian` |
+| `/usr/share/doc/signaire/` | `copyright`, `README.Debian`, `changelog.gz` (naming the commit) |
+| `/usr/share/lintian/overrides/signaire` | what lintian can't know (below) |
 
 The control file:
-- `Depends: temurin-27-jre | java27-runtime-headless, init-system-helpers, systemd`.
-- The version is the Maven version. Snapshots become `1.0.0~SNAPSHOT<timestamp>` (jdeb's `snapshotExpand`), so a
-  later build of main upgrades an earlier one, and the release upgrades its snapshots.
-- The package is reproducible: jdeb takes its dates from `project.build.outputTimestamp`, and the AOT cache isn't in
-  the package.
+- `Depends: temurin-27-jre | java27-runtime-headless, systemd` (`deb-systemd-helper` is in `init-system-helpers`,
+  which is essential).
+- The version is the Maven version. A snapshot's version ends with the time of its commit, in UTC: `1.0~20261208103846`.
+  The build computes it with `git`, so each commit of main upgrades the one before, and the release (`1.0`) upgrades
+  its snapshots.
+- The package is reproducible: jdeb takes its dates from `project.build.outputTimestamp`, the version and the
+  changelog come from the commit, and the AOT cache isn't in the package. Two builds of a commit give the same file.
 
 ### Java
 
@@ -96,8 +100,8 @@ owned by `signaire` (`StateDirectory=signaire`, `CacheDirectory=signaire`).
 `signaire.service`:
 - `User=signaire`, `ExecStart=/usr/lib/signaire/bin/signaire-server`, `EnvironmentFile=-/etc/default/signaire`.
 - Logs go to the journal (`journalctl -u signaire`), with no log file, so the SD card gets fewer writes.
-- `Restart=on-failure`, and a `TimeoutStartSec` that leaves a Pi 3 enough time. Bundles load in the background after
-  the start.
+- `Type=exec`, so a slow start can't time out, and `Restart=on-failure`. Bundles load in the background after the
+  start.
 - Hardening:
   - `ProtectSystem=strict`, `ProtectHome=yes`, `PrivateTmp=yes`, `PrivateDevices=yes`, `NoNewPrivileges=yes`,
     `ProtectKernelTunables=yes`, `ProtectControlGroups=yes`;
@@ -122,8 +126,10 @@ They're written by hand, because jdeb doesn't run debhelper, and do what debhelp
   - `signaire-aot`;
   - `deb-systemd-helper enable signaire.service`;
   - `deb-systemd-invoke restart signaire.service`, which does nothing in a chroot.
-- `postinst triggered` (a Java changed): `signaire-aot`, then the restart.
-- `prerm`: stops the service and deletes the AOT cache.
+- `postinst triggered` (a Java changed): when `signaire-aot check` finds the cache stale, the service stops,
+  `signaire-aot` makes the cache, and the service starts again if it was running.
+- `prerm`: stops the service and deletes the AOT cache, before an upgrade too, so that a Pi never runs the training
+  next to the service.
 - `postrm purge`: deletes `/var/lib/signaire` and `/var/cache/signaire`, so accounts, lists and signs are gone.
   `apt remove` keeps them. The user stays, as is Debian's practice.
 
@@ -148,19 +154,26 @@ from a Dockerfile of the test, and Docker caches it:
 - `temurin-27-jre` and `lintian`.
 
 The checks:
-- `apt-get install ./signaire_….deb` succeeds, and the user, the AOT cache and the running service exist;
-- the home page answers on port 8080, and an account registers in `/var/lib/signaire/database`;
-- the test signs (`DemoBundles`) copied into `/var/lib/signaire/bundles` become searchable after a restart, and the
-  account is still there;
-- reinstalling `temurin-27-jre` fires the trigger: a new AOT cache, and the service running again;
-- installing the package again keeps an edited conffile and the data;
-- `apt-get purge` leaves no file of the package;
-- `lintian` finds no error.
+- `apt-get install` succeeds; the service is enabled, runs as `signaire` on Adoptium's Java with the AOT cache and
+  the options of `/etc/default/signaire`, and the home page answers on port 8080;
+- an account registers in `/var/lib/signaire/database`, and the test signs (`DemoBundles`) copied into
+  `/var/lib/signaire/bundles` become searchable after a restart, the account still there;
+- a new Java fires the trigger and gets a new cache: the test touches the runtime's `lib/modules` and activates
+  `/usr/lib/jvm` with `dpkg-trigger`, which needs no download;
+- installing the package again, an upgrade for dpkg, keeps an edited conffile and the data;
+- `lintian --fail-on warning` says nothing;
+- `apt-get purge` leaves no file of the package.
+
+The journal of the machine is kept in `signaire-it/target/it-debian/journal.log`.
+
+`lintian`'s overrides: the class files of Java 27, which it doesn't know yet; the relative `Class-Path` of Spring
+Boot's extracted layout (`lib/…`); the webjars, which hold CSS and JavaScript only; the changelog, compressed by
+Java's gzip, whose header doesn't say `-9`.
 
 ### Documentation
 
-- `README.Debian` in the package: Adoptium's repository, the first administrator, media on a small card, port 80,
-  PostgreSQL, backups.
+- `README.Debian` in the package: Adoptium's repository, the first administrator, media on a small card, where the
+  files are, backups, PostgreSQL, port 80.
 - The README: installing on a Raspberry Pi or a Debian server.
 
 ## Decisions
@@ -200,12 +213,17 @@ The checks:
 - **The journal rather than a log file**: fewer writes on an SD card, and `journalctl` rotates.
 - **One name, `signaire`**, for the package, the service, the user and the directories. A package of the standalone
   application would be `signaire-desktop`.
+- **The jars in `/usr/share/signaire`, the scripts in `/usr/lib/signaire`**: the jars don't depend on the
+  architecture, which is what `/usr/share` holds, and lintian wants jars there.
+- **The snapshot's version from its commit** rather than jdeb's `snapshotExpand`: with a reproducible build, jdeb takes
+  the build's fixed date (1980), the same for every build, so a newer build of main wouldn't upgrade an older one.
 - **No apt repository of our own yet**: packages come from CI and from releases, installed with `apt install ./…`. A
   signed repository, for `apt upgrade`, can come later.
 
 ## Open questions
 
-- Startup time and memory on a real Pi 3: measure them, then adjust `MaxRAMPercentage` and `TimeoutStartSec`.
+- Startup time and memory on a real Pi 3: measure them, then adjust `MaxRAMPercentage`. On a laptop, the installation
+  takes 28 s with the cache, and Signaire starts in 3 s with it.
 - The first administrator is named in the conffile and registers like anyone else, so register before sharing the
   address. A first-run page like the standalone application's setup (the first account becomes the administrator)
   would suit servers too.

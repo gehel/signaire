@@ -1,0 +1,9 @@
+# Options of Signaire's service, read by systemd and by signaire-aot. After a change:
+#   sudo systemctl restart signaire
+
+# The Java to run on; by default, the newest Java 27 or later of /usr/lib/jvm. After a change, make the start-up cache
+# for it: sudo /usr/lib/signaire/bin/signaire-aot
+#JAVA_HOME=/usr/lib/jvm/temurin-27-jre-arm64
+
+# Options of the JVM. The heap: at most 40% of the memory, about 360 MB on a Raspberry Pi 3.
+JAVA_OPTS="-XX:MaxRAMPercentage=40"

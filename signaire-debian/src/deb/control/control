@@ -1,0 +1,17 @@
+Package: signaire
+Version: [[debian.version]]
+Section: web
+Priority: optional
+Architecture: all
+Maintainer: Signaire <gehel@users.noreply.github.com>
+Depends: temurin-27-jre | java27-runtime-headless, systemd
+Homepage: https://github.com/gehel/signaire
+Description: Swiss sign languages: search, word lists and exports of SignSuisse
+ Signaire is a web application to learn the Swiss sign languages (LSF, DSGS,
+ LIS) with the signs of SignSuisse, the lexicon of the SGB-FSS: search, word
+ lists, and exports as PDF, Anki decks and e-books, for the people of a
+ network, with their accounts.
+ .
+ The package contains no SignSuisse content: the administrator downloads the
+ signs from SignSuisse. It runs on Java 27, from Adoptium's repository
+ (packages.adoptium.net).

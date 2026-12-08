@@ -1,0 +1,195 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>fr.ledcom</groupId>
+        <artifactId>signaire</artifactId>
+        <version>1.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>signaire-debian</artifactId>
+    <packaging>pom</packaging>
+
+    <description>The web application as a Debian package (docs/design/debian-package.md): a service, on Java 27 from Adoptium's repository.</description>
+
+    <dependencies>
+        <dependency>
+            <!-- the jar in the package: declared so that it is built first -->
+            <groupId>fr.ledcom</groupId>
+            <artifactId>signaire-web</artifactId>
+            <scope>provided</scope>
+            <exclusions>
+                <exclusion>
+                    <groupId>*</groupId>
+                    <artifactId>*</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <!--
+                  The version of the package: a snapshot's ends with the time of its commit, so that each commit of
+                  main upgrades the one before, and building a commit again makes the same package (1.0~20261208104900,
+                  before 1.0); its changelog names the commit. The web jar extracted, as the standalone application's (ci/package-standalone.sh): the
+                  JVM can only cache classes read from plain jars. The packages of earlier builds go, so that the one
+                  left is this build's (DebianPackageIT installs it).
+                -->
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-antrun-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>prepare-package</id>
+                        <goals>
+                            <goal>run</goal>
+                        </goals>
+                        <phase>prepare-package</phase>
+                        <configuration>
+                            <exportAntProperties>true</exportAntProperties>
+                            <target>
+                                <exec executable="git" failonerror="true" outputproperty="debian.commit-time">
+                                    <env key="TZ" value="UTC"/>
+                                    <arg value="log"/>
+                                    <arg value="-1"/>
+                                    <arg value="--format=%cd"/>
+                                    <arg value="--date=format-local:%Y%m%d%H%M%S"/>
+                                </exec>
+                                <loadresource property="debian.version">
+                                    <propertyresource name="project.version"/>
+                                    <filterchain>
+                                        <tokenfilter>
+                                            <replaceregex pattern="-SNAPSHOT$" replace="~${debian.commit-time}"/>
+                                        </tokenfilter>
+                                    </filterchain>
+                                </loadresource>
+                                <exec executable="git" failonerror="true" outputproperty="debian.commit">
+                                    <arg value="rev-parse"/>
+                                    <arg value="HEAD"/>
+                                </exec>
+                                <exec executable="git" failonerror="true" outputproperty="debian.commit-date">
+                                    <env key="TZ" value="UTC"/>
+                                    <env key="LC_ALL" value="C"/>
+                                    <arg value="log"/>
+                                    <arg value="-1"/>
+                                    <arg value="--format=%cd"/>
+                                    <arg value="--date=format-local:%a, %d %b %Y %H:%M:%S +0000"/>
+                                </exec>
+                                <copy file="${project.basedir}/src/deb/changelog" overwrite="true" todir="${project.build.directory}/doc">
+                                    <filterset>
+                                        <filter token="version" value="${debian.version}"/>
+                                        <filter token="commit" value="${debian.commit}"/>
+                                        <filter token="date" value="${debian.commit-date}"/>
+                                    </filterset>
+                                </copy>
+                                <gzip destfile="${project.build.directory}/doc/changelog.gz" src="${project.build.directory}/doc/changelog"/>
+                                <delete dir="${project.build.directory}/app"/>
+                                <delete>
+                                    <fileset dir="${project.build.directory}" includes="*.deb"/>
+                                </delete>
+                                <java failonerror="true" fork="true" jar="${project.build.directory}/web/signaire-web.jar">
+                                    <jvmarg value="-Djarmode=tools"/>
+                                    <arg value="extract"/>
+                                    <arg value="--destination"/>
+                                    <arg value="${project.build.directory}/app"/>
+                                    <arg value="--application-filename"/>
+                                    <arg value="signaire-web.jar"/>
+                                </java>
+                            </target>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-dependency-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>copy-web-jar</id>
+                        <goals>
+                            <goal>copy</goal>
+                        </goals>
+                        <phase>generate-resources</phase>
+                        <configuration>
+                            <artifactItems>
+                                <artifactItem>
+                                    <groupId>fr.ledcom</groupId>
+                                    <artifactId>signaire-web</artifactId>
+                                    <version>${project.version}</version>
+                                    <destFileName>signaire-web.jar</destFileName>
+                                </artifactItem>
+                            </artifactItems>
+                            <outputDirectory>${project.build.directory}/web</outputDirectory>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <!-- the package, in plain Java: its files are under src/deb, as they are installed -->
+                <groupId>org.vafer</groupId>
+                <artifactId>jdeb</artifactId>
+                <version>1.15</version>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>jdeb</goal>
+                        </goals>
+                        <phase>package</phase>
+                        <configuration>
+                            <deb>[[buildDir]]/signaire_[[debian.version]]_all.deb</deb>
+                            <controlDir>${project.basedir}/src/deb/control</controlDir>
+                            <skipPOMs>false</skipPOMs>
+                            <verbose>false</verbose>
+                            <dataSet>
+                                <data>
+                                    <src>${project.build.directory}/app</src>
+                                    <type>directory</type>
+                                    <mapper>
+                                        <type>perm</type>
+                                        <prefix>/usr/share/signaire/app</prefix>
+                                    </mapper>
+                                </data>
+                                <data>
+                                    <src>${project.build.directory}/doc/changelog.gz</src>
+                                    <type>file</type>
+                                    <mapper>
+                                        <type>perm</type>
+                                        <prefix>/usr/share/doc/signaire</prefix>
+                                    </mapper>
+                                </data>
+                                <data>
+                                    <src>${project.basedir}/src/deb/bin</src>
+                                    <type>directory</type>
+                                    <mapper>
+                                        <type>perm</type>
+                                        <prefix>/usr/lib/signaire/bin</prefix>
+                                        <filemode>755</filemode>
+                                    </mapper>
+                                </data>
+                                <data>
+                                    <src>${project.basedir}/src/deb/usr</src>
+                                    <type>directory</type>
+                                    <mapper>
+                                        <type>perm</type>
+                                        <prefix>/usr</prefix>
+                                    </mapper>
+                                </data>
+                                <data>
+                                    <src>${project.basedir}/src/deb/etc</src>
+                                    <type>directory</type>
+                                    <conffile>true</conffile>
+                                    <mapper>
+                                        <type>perm</type>
+                                        <prefix>/etc</prefix>
+                                    </mapper>
+                                </data>
+                            </dataSet>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+</project>
