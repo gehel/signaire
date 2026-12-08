@@ -123,10 +123,11 @@ It starts on a pushed tag `v*`. `workflow_dispatch`, given a tag, runs it again 
 
 | Job | Where | What |
 |---|---|---|
-| `build` | Temurin 27 | `./mvnw -B verify`, as CI: every test and gate; the CLI, web and standalone jars |
+| `build` | Temurin 27 | `./mvnw -B verify`, as CI: every test and gate; the CLI, web and standalone jars, the Debian package |
 | `android` | emulator | `AndroidIT`, as CI |
 | `apk` | `debian:trixie`, JDK 25 | `ci/build-apk.sh`, then again in another directory, compared; the APK and AAB signed |
 | `standalone` | Linux, Windows, macOS | `ci/package-standalone.sh` with the version; an archive per system |
+| `debian-arm64` | ARM runner | `DebianPackageIT` on `arm64`, as CI ([debian-package.md](debian-package.md)) |
 | `github` | after all | the GitHub release, by JReleaser |
 | `play` | after `github` | the AAB to Play's internal track, by `signaire-play` |
 
@@ -140,6 +141,7 @@ It starts on a pushed tag `v*`. `workflow_dispatch`, given a tag, runs it again 
     - `signaire-cli-<version>.jar`;
     - `signaire-web-<version>.jar` and `signaire-web-<version>-standalone.jar`;
     - `signaire-<version>-linux-x64.tar.gz`, `-windows-x64.zip` and `-macos-aarch64.zip`;
+    - `signaire_<version>_all.deb` ([debian-package.md](debian-package.md));
     - `checksums_sha256.txt`.
   - The AAB is for Play only.
 - **Play** (`./mvnw -pl signaire-play -Pplay exec:java`): the AAB to the `internal` track, with the changelogs as
