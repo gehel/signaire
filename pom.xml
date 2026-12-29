@@ -67,7 +67,7 @@
         <!-- the version from the parent POM cannot read Java 27 class files -->
         <spotbugs.version>4.10.5</spotbugs.version>
         <spring-boot.version>4.2.0</spring-boot.version>
-        <zxing.version>3.5.4</zxing.version>
+        <zxing.version>3.6.0</zxing.version>
     </properties>
 
     <dependencyManagement>
